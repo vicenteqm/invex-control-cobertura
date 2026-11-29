@@ -37,7 +37,7 @@ def main():
     key_file.write_text('PACKAGE_KEY = '+repr(key)+'\n',encoding='utf-8')
     (bundle/'acceso_maat.bin').write_bytes(seal({'user':user,'password':password},key))
     del password
-    (bundle/'config.json').write_text(json.dumps({'period':config['period'],'attendance_linked_roster':True,'version':'2.0.0','maat_automatic':True,'credentialRevision':secrets.token_hex(16)},ensure_ascii=False),encoding='utf-8')
+    (bundle/'config.json').write_text(json.dumps({'period':config['period'],'attendance_linked_roster':True,'version':'2.1.0','maat_automatic':True,'credentialRevision':secrets.token_hex(16)},ensure_ascii=False),encoding='utf-8')
     # Ningún JSON de contraseña en texto dentro del paquete.
     (bundle/'accesos.json').unlink(missing_ok=True)
     output=args.salida.resolve();output.mkdir(parents=True,exist_ok=True)
@@ -59,7 +59,7 @@ def main():
         key_file.unlink(missing_ok=True)
     guide=ROOT/'documentacion'/'USO_APLICACION_OPERATIVA.txt'
     guide.parent.mkdir(exist_ok=True)
-    guide.write_text('INVEX REGISTRO OPERATIVO 2.0\nMAAT se actualiza automaticamente cada 15 minutos. Actualizar Pandape requiere ingreso manual. Cargar nueva asistencia conserva su funcion.\nEl acceso MAAT viaja cifrado y se guarda con DPAPI de Windows por usuario. No se muestra ni se guarda en texto plano. Esta proteccion dificulta la inspeccion casual; no impide el analisis tecnico del ejecutable. Comparte solo con personal autorizado. No incluye clave de Pandape ni token GitHub.\n',encoding='utf-8-sig')
+    guide.write_text('INVEX REGISTRO OPERATIVO 2.1\nMAAT se actualiza automaticamente cada 15 minutos. Actualizar Pandape requiere ingreso manual. Cargar nueva asistencia conserva su funcion. Cambiar acceso MAAT permite actualizar la clave en este equipo sin recompilar.\nEl acceso MAAT viaja cifrado y se guarda con DPAPI de Windows por usuario. No se muestra ni se guarda en texto plano. Esta proteccion dificulta la inspeccion casual; no impide el analisis tecnico del ejecutable. Comparte solo con personal autorizado. No incluye clave de Pandape ni token GitHub.\n',encoding='utf-8-sig')
     print('EJECUTABLE PRIVADO: '+str(output/'INVEX Registro Operativo.exe'))
 
 

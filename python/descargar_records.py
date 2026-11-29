@@ -9,14 +9,10 @@ from urllib.parse import urljoin,urlparse
 URL='https://invex.maatai.com/admin/records/recordreportoptimized/'
 
 def acceso_local(config,root):
-    usuario=os.environ.get('MAAT_USER');clave=os.environ.get('MAAT_PASSWORD')
-    manual=config.get('maat_manual_login',False)
-    if not manual and (not usuario or not clave):
-        from secretos_locales import read_credentials
-        ruta=root/'.private'/'maat.json'
-        if ruta.exists():usuario,clave=read_credentials(ruta)
-    if not manual and (not usuario or not clave):raise ValueError('Falta el acceso local de MAAT. Configura MAAT_USER y MAAT_PASSWORD o el ingreso manual.')
-    return usuario,clave,manual
+    if config.get('maat_manual_login',False):return None,None,True
+    from secretos_locales import read_credentials
+    user,password=read_credentials(root/'.private/maat.json')
+    return user,password,False
 
 def origen_correcto(url):
     parsed=urlparse(url)
@@ -32,7 +28,7 @@ def descargar(config,root,inicio,fin):
     carpeta.mkdir(parents=True,exist_ok=True)
     options=webdriver.EdgeOptions()
     options.add_argument('--window-size=1440,1000')
-    options.add_experimental_option('prefs',{'download.default_directory':str(carpeta.resolve()),'download.prompt_for_download':False})
+    options.add_experimental_option('prefs',{'download.default_directory':str(carpeta.resolve()),'download.prompt_for_download':False,'credentials_enable_service':False,'profile.password_manager_enabled':False})
     driver=webdriver.Edge(options=options)
     try:
         driver.set_page_load_timeout(60)
@@ -44,16 +40,12 @@ def descargar(config,root,inicio,fin):
             if not origen_correcto(driver.current_url) or urlparse(driver.current_url).path.rstrip('/')!='/admin/login':raise ValueError('La pantalla de acceso no corresponde a MAAT')
             form=driver.find_element(By.CSS_SELECTOR,'input[name="password"]').find_element(By.XPATH,'ancestor::form')
             if not origen_correcto(urljoin(driver.current_url,form.get_attribute('action') or '')):raise ValueError('El formulario no pertenece a MAAT')
-            if usuario:driver.find_element(By.NAME,'username').send_keys(usuario)
-            if manual:
-                logging.info('Completa el inicio de sesión MAAT en Edge; se esperan hasta cinco minutos.')
-                WebDriverWait(driver,300).until(lambda d:'/login/' not in d.current_url)
-            else:
-                try:
-                    driver.find_element(By.NAME,'password').send_keys(clave)
-                    driver.find_element(By.CSS_SELECTOR,'input[type="submit"],button[type="submit"]').click()
-                    wait.until(lambda d:'/login/' not in d.current_url)
-                except Exception:raise RuntimeError('MAAT no completó el acceso automático de Records') from None
+            if not manual:
+                driver.find_element(By.NAME,'username').send_keys(usuario)
+                driver.find_element(By.NAME,'password').send_keys(clave)
+                driver.find_element(By.CSS_SELECTOR,'input[type="submit"],button[type="submit"]').click()
+            else:logging.info('Completa el inicio de sesión MAAT en Edge.')
+            WebDriverWait(driver,300).until(lambda d:'/login/' not in d.current_url)
             driver.get(URL)
         if not origen_correcto(driver.current_url) or urlparse(driver.current_url).path.rstrip('/')!=urlparse(URL).path.rstrip('/'):
             raise ValueError('No se abrió el reporte Records esperado')
@@ -81,4 +73,5 @@ def descargar(config,root,inicio,fin):
         raise TimeoutError('MAAT no entregó Records en cinco minutos')
     finally:
         usuario=clave=None
-        driver.quit()
+        from sesion_manual import close_selenium
+        close_selenium(driver,'maat')

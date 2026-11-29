@@ -73,28 +73,10 @@ def merge_csv(headers,records,destination,period):
     return len(records),len(result)
 
 def download(destination,period,username=None,password=None):
-    dashboard,day=daily_dashboard_url(period)
-    username=username or os.environ.get('MAAT_USER');password=password or os.environ.get('MAAT_PASSWORD')
-    if not username or not password:raise ValueError('Faltan credenciales MAAT; configure MAAT_USER y MAAT_PASSWORD')
-    with requests.Session() as session:
-        logging.info('MAAT [1/4]: Iniciando sesión con las credenciales guardadas')
-        response=session.get(LOGIN,timeout=30);response.raise_for_status()
-        parser=Links();parser.feed(response.text)
-        if not parser.csrf:raise ValueError('No se encontró el formulario de acceso MAAT')
-        response=session.post(LOGIN,data={'username':username,'password':password,'csrfmiddlewaretoken':parser.csrf,'next':'/admin/'},headers={'Referer':LOGIN},timeout=30);response.raise_for_status()
-        logging.info('MAAT [2/4]: Filtrando fecha inicial y final: %s',day)
-        response=session.get(dashboard,timeout=30);response.raise_for_status()
-        if '/login/' in response.url:raise ValueError('MAAT rechazó el inicio de sesión')
-        parser=Links();parser.feed(response.text)
-        if not parser.export:raise ValueError('No se encontró Exportar CSV; revisar permisos o cambios en MAAT')
-        url=urljoin(DASHBOARD,parser.export)
-        if urlparse(url).hostname!='invex.maatai.com':raise ValueError('El enlace de exportación apunta a otro servidor')
-        logging.info('MAAT [3/4]: Descargando la exportación CSV del tablero de asistencia')
-        response=session.get(url,timeout=60);response.raise_for_status()
-        headers,records=parse_csv(response.content.decode('utf-8-sig'))
-        validate_daily_records(records,day)
-        logging.info('MAAT [4/4]: Validando y actualizando el concentrado del periodo %s',period)
-        return merge_csv(headers,records,Path(destination),period)
+    if username and password:
+        from maat_operativo import download as automatic
+        return automatic(destination,period,username,password)
+    return download_visible(destination,period,manual_login=True)
 
 
 def download_visible(destination,period,username=None,password=None,manual_login=True):
@@ -105,15 +87,12 @@ def download_visible(destination,period,username=None,password=None,manual_login
     from selenium.webdriver.support.ui import WebDriverWait
     from selenium.webdriver.support import expected_conditions as EC
     dashboard,day=daily_dashboard_url(period)
-    username=username or os.environ.get('MAAT_USER')
-    password=password or os.environ.get('MAAT_PASSWORD')
-    if not manual_login and (not username or not password):raise ValueError('Faltan MAAT_USER y MAAT_PASSWORD en el entorno')
     destination=Path(destination)
     folder=destination.parent/'maat_descargas'/datetime.now().strftime('%Y%m%d_%H%M%S_%f')
     folder.mkdir(parents=True,exist_ok=True)
     options=webdriver.EdgeOptions()
     options.add_argument('--window-size=1440,1000')
-    options.add_experimental_option('prefs',{'download.default_directory':str(folder.resolve()),'download.prompt_for_download':False})
+    options.add_experimental_option('prefs',{'download.default_directory':str(folder.resolve()),'download.prompt_for_download':False,'credentials_enable_service':False,'profile.password_manager_enabled':False})
     driver=webdriver.Edge(options=options)
     try:
         driver.set_page_load_timeout(60)
@@ -121,14 +100,13 @@ def download_visible(destination,period,username=None,password=None,manual_login
         logging.info('MAAT [1/4]: Abriendo Edge e iniciando sesión')
         driver.get(LOGIN)
         user_field=wait.until(EC.visibility_of_element_located((By.NAME,'username')))
-        if username:user_field.send_keys(username)
-        if manual_login:
-            logging.info('Escribe tu usuario y contraseña de MAAT en Edge. Se espera hasta cinco minutos; no se guardan en el proyecto.')
-            WebDriverWait(driver,300).until(lambda d:'/login/' not in d.current_url)
-        else:
+        if not manual_login and username and password:
+            if urlparse(driver.current_url).hostname!='invex.maatai.com':raise ValueError('Origen MAAT inválido')
+            user_field.send_keys(username)
             driver.find_element(By.NAME,'password').send_keys(password)
             driver.find_element(By.CSS_SELECTOR,'input[type="submit"],button[type="submit"]').click()
-            wait.until(lambda d:'/login/' not in d.current_url)
+        else:logging.info('Inicia sesión manualmente en MAAT.')
+        WebDriverWait(driver,300).until(lambda d:'/login/' not in d.current_url)
         logging.info('MAAT [2/4]: Filtrando solo el día %s (inicio y fin iguales)',day)
         driver.get(dashboard)
         for field in ('id_start','id_end'):
@@ -156,7 +134,8 @@ def download_visible(destination,period,username=None,password=None,manual_login
             time.sleep(1)
         raise TimeoutError('MAAT no entregó el CSV dentro de tres minutos')
     finally:
-        driver.quit()
+        from sesion_manual import close_selenium
+        close_selenium(driver,'maat')
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--destino',type=Path,required=True);parser.add_argument('--periodo',required=True);args=parser.parse_args()

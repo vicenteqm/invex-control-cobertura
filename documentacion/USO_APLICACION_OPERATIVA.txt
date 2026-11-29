@@ -1,3 +1,3 @@
-﻿INVEX REGISTRO OPERATIVO 2.0
-MAAT se actualiza automaticamente cada 15 minutos. Actualizar Pandape requiere ingreso manual. Cargar nueva asistencia conserva su funcion.
+INVEX REGISTRO OPERATIVO 2.1
+MAAT se actualiza automaticamente cada 15 minutos. Actualizar Pandape requiere ingreso manual. Cargar nueva asistencia conserva su funcion. Cambiar acceso MAAT permite actualizar la clave en este equipo sin recompilar.
 El acceso MAAT viaja cifrado y se guarda con DPAPI de Windows por usuario. No se muestra ni se guarda en texto plano. Esta proteccion dificulta la inspeccion casual; no impide el analisis tecnico del ejecutable. Comparte solo con personal autorizado. No incluye clave de Pandape ni token GitHub.

@@ -34,7 +34,7 @@ class Application:
         self.busy = False
         self.next_update = time.monotonic() + INTERVAL_SECONDS
         self.store_export, self.people_export = [], []
-        window.title('INVEX · Registro Pandape / MAAT · 2.0')
+        window.title('INVEX · Registro Pandape / MAAT · 2.1')
         window.geometry('1280x820');window.minsize(850, 560);window.configure(bg='#111111')
         style = ttk.Style();style.theme_use('clam')
         style.configure('.', font=('Calibri', 11))
@@ -65,6 +65,7 @@ class Application:
         self.login_button = ttk.Button(bar, text='Actualizar Pandape', command=self.open_login);self.login_button.pack(side='left', padx=8)
         self.sources_button = ttk.Button(bar, text='Fuentes', command=self.sources);self.sources_button.pack(side='left')
         self.attendance_button=ttk.Button(bar,text='Cargar nueva asistencia',command=self.load_attendance);self.attendance_button.pack(side='left',padx=8)
+        self.access_button=ttk.Button(bar,text='Cambiar acceso MAAT',command=self.change_access);self.access_button.pack(side='left',padx=4)
         self.auto = tk.BooleanVar(value=auto)
         ttk.Checkbutton(bar, text='Actualizar MAAT cada 15 minutos', variable=self.auto).pack(side='right')
         self.progress = ttk.Progressbar(body, maximum=100);self.progress.pack(fill='x', pady=(12, 4))
@@ -281,7 +282,15 @@ class Application:
 
     def set_busy(self, busy):
         self.busy = busy
-        for button in [self.update_button,self.login_button,self.sources_button,self.attendance_button]:button.configure(state='disabled' if busy else 'normal')
+        for button in [self.update_button,self.login_button,self.sources_button,self.attendance_button,self.access_button]:button.configure(state='disabled' if busy else 'normal')
+
+    def change_access(self):
+        if self.busy:return
+        from configurar_acceso_maat import open_dialog
+        def saved():
+            self.config=json.loads((self.root/'config.json').read_text(encoding='utf-8'))
+            self.status.configure(text='Acceso MAAT actualizado en este equipo. Pulsa Actualizar ahora.')
+        open_dialog(self.root,self.window,saved)
 
     def load_attendance(self):
         if self.busy:return
