@@ -12,6 +12,27 @@ def number(value):
     if isinstance(value,bool) or not isinstance(value,(int,float)) or value<0 or int(value)!=value:raise ValueError('P0/Ahorra+: conteo inválido en hoja P0')
     return int(value)
 
+def daily_blocks(date_row,heads,available):
+    blocks={}
+    for i,stamp in enumerate(date_row):
+        if not isinstance(stamp,(datetime,date)):continue
+        day=stamp.date().isoformat() if isinstance(stamp,datetime) else stamp.isoformat()
+        if day not in available:continue
+        aps=i+1 if norm(heads[i])=='ING' else i
+        if aps<1 or aps+4>=len(heads) or [norm(heads[aps+o]).replace(' ','') for o in (-1,0,2,4)]!=['ING','APS','P0','AHORRA+']:
+            raise ValueError('P0/Ahorra+: bloque diario no reconocido para '+day)
+        blocks.setdefault(day,[]).append(aps)
+    return list(blocks.items())
+
+def daily_record(row,indices,day):
+    selected=None
+    for i in indices:
+        values=dict(p0=number(row[i+2]),ahorra=number(row[i+4]),approved=number(row[i]),income=number(row[i-1]))
+        if values['p0'] is None or values['ahorra'] is None:continue
+        if selected is not None and selected!=values:raise ValueError('P0/Ahorra+: la fecha '+day+' tiene bloques duplicados con datos distintos. Revisa la cuponera.')
+        selected=values
+    return selected
+
 def read_programs(path,base_stores):
     path=Path(path);book=openpyxl.load_workbook(path,read_only=True,data_only=True)
     try:
@@ -23,13 +44,7 @@ def read_programs(path,base_stores):
             try:stamp=stamp.date() if isinstance(stamp,datetime) else stamp if isinstance(stamp,date) else date.fromisoformat(str(stamp)[:10])
             except ValueError:continue
             available.add(stamp.isoformat());details.append((stamp.isoformat(),row))
-        rows=list(book['P0'].iter_rows(values_only=True));dates=[]
-        for i,stamp in enumerate(rows[1]):
-            if not isinstance(stamp,(datetime,date)):continue
-            day=stamp.date().isoformat() if isinstance(stamp,datetime) else stamp.isoformat()
-            if day in available:
-                if i<1 or norm(rows[2][i-1])!='ING' or norm(rows[2][i])!='APS' or norm(rows[2][i+2])!='P0':raise ValueError('P0/Ahorra+: bloque diario no reconocido')
-                dates.append((day,i))
+        rows=list(book['P0'].iter_rows(values_only=True));dates=daily_blocks(rows[1],rows[2],available)
         if not dates:raise ValueError('P0/Ahorra+: sin fechas reales identificadas')
         start=next((i for i,r in enumerate(rows) if len(r)>4 and norm(r[1])=='REGION' and norm(r[2])=='DET' and norm(r[3])=='TIENDA'),None)
         if start is None:raise ValueError('P0/Ahorra+: falta tabla por tienda')
@@ -46,11 +61,11 @@ def read_programs(path,base_stores):
             key=candidates[0]['id']
             if key in result:raise ValueError('P0/Ahorra+: tienda duplicada '+key)
             days={}
-            for day,i in dates:
-                p0=number(row[i+2]);ahorra=number(row[i+4]);aps=number(row[i]);income=number(row[i-1])
-                if p0 is None or ahorra is None:continue
-                days[day]=dict(p0=p0,ahorra=ahorra,approved=aps,income=income)
-                counts[day]['p0']+=p0;counts[day]['ahorra']+=ahorra
+            for day,indices in dates:
+                record=daily_record(row,indices,day)
+                if record is None:continue
+                days[day]=record
+                counts[day]['p0']+=record['p0'];counts[day]['ahorra']+=record['ahorra']
             result[key]=days
         columns={norm(h):i for i,h in enumerate(headers)}
         if all(h in columns for h in ['OPCION DE ACTIVACION','DET','FOLIO FICO']):

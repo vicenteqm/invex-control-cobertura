@@ -3,8 +3,20 @@ from pathlib import Path
 from datetime import datetime
 import openpyxl
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'python'))
-from p0_ahorra import read_programs,load_programs
+from p0_ahorra import read_programs,load_programs,daily_blocks,daily_record
 class ProgramTests(unittest.TestCase):
+ def test_date_on_income_and_identical_duplicate_are_counted_once(self):
+  days=[None]*15;heads=[None]*15;row=[None]*15
+  for anchor in (1,8):
+   days[anchor]=datetime(2026,11,29)
+   for offset,label in [(0,'ING'),(1,'APS'),(3,'P0'),(5,'AHORRA+')]:heads[anchor+offset]=label
+   for offset,value in [(0,10),(1,4),(3,1),(5,3)]:row[anchor+offset]=value
+  dates=daily_blocks(days,heads,{'2026-11-29'})
+  self.assertEqual(dates,[('2026-11-29',[2,9])])
+  self.assertEqual(daily_record(row,dates[0][1],'2026-11-29'),dict(p0=1,ahorra=3,approved=4,income=10))
+  row[11]=2
+  with self.assertRaisesRegex(ValueError,'datos distintos'):daily_record(row,dates[0][1],'2026-11-29')
+
  def fixture(self,path):
   b=openpyxl.Workbook();s=b.active;s.title='P0';r=b.create_sheet('Hoja1');r.append(['Fecha Creación']);r.append(['2026-10-26']);r.append(['2026-10-27'])
   for i,day in [(7,26),(14,27),(21,28)]:
