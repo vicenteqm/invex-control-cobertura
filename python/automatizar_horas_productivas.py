@@ -2,6 +2,7 @@
 import calendar
 import json
 import logging
+import re
 import shutil
 import tempfile
 from datetime import datetime,timedelta,timezone
@@ -22,9 +23,17 @@ def rango_mes(ahora=None):
     hoy=(ahora or datetime.now(zona)).astimezone(zona).date()
     return hoy.replace(day=1),hoy.replace(day=calendar.monthrange(hoy.year,hoy.month)[1])
 
-def ultima_bpi(carpeta):
+def ultima_bpi(carpeta,period=None):
     files=[p for p in Path(carpeta).glob('*.xlsx') if p.is_file() and not p.name.startswith('~$')]
     if not files:raise ValueError('Coloca la BPI actualizada (.xlsx con hoja PROIND) en datos/fuentes/bpi y vuelve a ejecutar ACTUALIZAR_INVEX.bat')
+    period=period or rango_mes()[0].strftime('%Y-%m')
+    def compatible(path):
+        name=path.stem.upper()
+        named=[i+1 for i,month in enumerate(MESES) if month.upper() in name]
+        iso=re.search(r'(20\d{2})[-_](\d{2})(?:\D|$)',name)
+        return (not named or int(period[-2:]) in named) and (not iso or f'{iso[1]}-{iso[2]}'==period)
+    files=[p for p in files if compatible(p)]
+    if not files:raise ValueError('No hay BPI compatible con '+period+' en '+str(carpeta)+'. Coloca la BPI del mes actual; no se usará una de otro mes.')
     return max(files,key=lambda p:(p.stat().st_mtime_ns,p.name))
 
 def validar_bpi(path):
@@ -53,7 +62,7 @@ def ejecutar(config,root,ahora=None,descargar=None):
     if config.get('period')!=period:
         raise ValueError('El mes de ejecución es '+period+' pero cobertura está configurada para '+str(config.get('period'))+'. Actualiza el periodo y los Excel mensuales antes de publicar; no se mezclarán meses.')
     carpeta=root/'datos'/'fuentes'/'bpi';carpeta.mkdir(parents=True,exist_ok=True)
-    bpi=ultima_bpi(carpeta);validar_bpi(bpi)
+    bpi=ultima_bpi(carpeta,period);validar_bpi(bpi)
     logging.info('Horas productivas: BPI seleccionada automáticamente: %s',bpi.name)
     if descargar is None:
         from descargar_records import descargar

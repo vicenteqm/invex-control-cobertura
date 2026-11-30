@@ -12,6 +12,14 @@ from horas_productivas import read_productivity
 from openpyxl import Workbook,load_workbook
 
 class AutomaticHoursTests(unittest.TestCase):
+    def test_wrong_month_is_not_selected_after_copying_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder=Path(directory);october=folder/'BPI_OCTUBRE 1510.xlsx';november=folder/'BPI_NOVIEMBRE 0111.xlsx'
+            october.touch();november.touch();os.utime(october,(200,200));os.utime(november,(100,100))
+            self.assertEqual(ultima_bpi(folder,'2026-11'),november)
+            november.unlink()
+            with self.assertRaisesRegex(ValueError,'No hay BPI compatible'):ultima_bpi(folder,'2026-11')
+
     def test_full_month_mexico_leap_year_and_year_boundary(self):
         self.assertEqual(rango_mes(datetime(2026,10,15,18,tzinfo=timezone.utc)),(date(2026,10,1),date(2026,10,31)))
         self.assertEqual(rango_mes(datetime(2027,1,1,2,tzinfo=timezone.utc)),(date(2026,12,1),date(2026,12,31)))

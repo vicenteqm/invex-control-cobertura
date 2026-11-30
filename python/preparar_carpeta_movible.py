@@ -1,5 +1,6 @@
 """Crea una carpeta lista para mover en el mismo equipo, sin cachés ni historial pesado."""
-import json,shutil,subprocess,sys,zipfile,importlib.metadata as metadata
+import json,shutil,subprocess,sys,zipfile,os,importlib.metadata as metadata
+from datetime import datetime
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'.build-deps'))
@@ -17,6 +18,7 @@ def main():
             if not target.resolve().is_relative_to(destination.resolve()):raise ValueError('Ruta inválida en respaldo')
             if item.is_dir():target.mkdir(parents=True,exist_ok=True);continue
             target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(z.read(item))
+            stamp=datetime(*item.date_time).timestamp();os.utime(target,(stamp,stamp))
     config_path=destination/'configuracion/config.local.json'
     config=json.loads(config_path.read_text(encoding='utf-8'));original=json.loads((ROOT/'configuracion/config.local.json').read_text(encoding='utf-8'))
     config['publish']=original.get('publish',True);config['maat_manual_login']=False

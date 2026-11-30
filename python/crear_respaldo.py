@@ -75,7 +75,10 @@ def create(root=ROOT):
         with zipfile.ZipFile(temporary,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
             for arc,path in sorted(files.items()):
                 if arc in extras:continue
-                payload=path.read_bytes();z.writestr(name+'/'+arc,payload)
+                payload=path.read_bytes()
+                info=zipfile.ZipInfo(name+'/'+arc,datetime.fromtimestamp(path.stat().st_mtime).timetuple()[:6])
+                info.compress_type=zipfile.ZIP_DEFLATED
+                z.writestr(info,payload)
                 manifest.append({'archivo':arc,'bytes':len(payload),'sha256':hashlib.sha256(payload).hexdigest()})
             for arc,payload in extras.items():
                 z.writestr(name+'/'+arc,payload);manifest.append({'archivo':arc,'bytes':len(payload),'sha256':hashlib.sha256(payload).hexdigest()})

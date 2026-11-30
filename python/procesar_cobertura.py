@@ -40,7 +40,7 @@ def run(config,skip_download=False,pandape_report=None):
     if config.get('automate_productive_hours') and not skip_download:
         from automatizar_horas_productivas import rango_mes,ultima_bpi,validar_bpi
         if period!=rango_mes()[0].strftime('%Y-%m'):raise ValueError('Actualiza el periodo y las fuentes mensuales antes de iniciar el proceso del mes actual')
-        validar_bpi(ultima_bpi(ROOT/'datos'/'fuentes'/'bpi'))
+        validar_bpi(ultima_bpi(ROOT/'datos'/'fuentes'/'bpi',period))
     month_names=['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE']
     found_months=[i+1 for i,name in enumerate(month_names) if name in attendance.stem.upper()]
     iso_month=re.search(r'\d{4}-\d{2}',attendance.stem)

@@ -90,6 +90,8 @@ def preparar_datos(bpi, records, inicio=None, fin=None):
     datos = base.merge(registros[['FOLIO', 'FECHA HORA CREACION', 'Aprobación', 'Estatus del proceso']], on='FOLIO', how='inner', validate='one_to_one')
     print(f'Tiendas Walmart y Sam\'s en BPI: {base[CLAVES].drop_duplicates().shape[0]}')
     print(f'Folios BPI con fecha de Records en el periodo: {len(datos)}; sin coincidencia en el periodo: {len(base) - len(datos)}')
+    if datos.empty:
+        raise ValueError('La BPI '+Path(bpi).name+' no tiene folios coincidentes con Records en el periodo solicitado. Revisa que la BPI corresponda al mismo mes y esté actualizada; se conserva el reporte anterior.')
     datos['FECHA'] = datos['FECHA HORA CREACION'].dt.strftime('%Y-%m-%d')
     datos['RANGO HORA'] = datos['FECHA HORA CREACION'].dt.hour.map(lambda h: f'{h:02d}:00 - {h:02d}:59')
     proind['NOMBRE'] = proind['NOMBRE'].fillna('').str.strip()
