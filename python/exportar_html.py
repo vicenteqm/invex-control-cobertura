@@ -23,7 +23,8 @@ def generar(root):
     def estilo(match):
         return '<style>'+asset(match[1]).read_text(encoding='utf-8')+'</style>'
     html=re.sub(r'<link\b[^>]*rel="stylesheet"[^>]*href="([^"]+)"[^>]*>',estilo,html,flags=re.I)
-    icon=base64.b64encode((sitio/'favicon.svg').read_bytes()).decode('ascii')
+    icon_ref=re.search(r'<link\b[^>]*rel="icon"[^>]*href="([^"]+)"',html,flags=re.I)
+    icon=base64.b64encode((asset(icon_ref[1]) if icon_ref else sitio/'favicon.svg').read_bytes()).decode('ascii')
     html=re.sub(r'<link\b[^>]*rel="icon"[^>]*>',lambda m:'<link rel="icon" href="data:image/svg+xml;base64,'+icon+'">',html,flags=re.I)
     extra=''.join('<style>'+(sitio/name).read_text(encoding='utf-8')+'</style>' for name in ['asistencia.css','operacion.css'])
     html=html.replace('</head>',extra+'</head>')
