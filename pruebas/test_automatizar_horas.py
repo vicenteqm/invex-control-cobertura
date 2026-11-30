@@ -12,6 +12,14 @@ from horas_productivas import read_productivity
 from openpyxl import Workbook,load_workbook
 
 class AutomaticHoursTests(unittest.TestCase):
+    def test_business_dates_win_over_copy_timestamps(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder=Path(directory);old=folder/'BPI_NOVIEMBRE 0111.xlsx';new=folder/'BPI_NOVIEMBRE.xlsx'
+            for p,day in [(old,1),(new,23)]:
+                book=Workbook();sheet=book.active;sheet.append(['FECHA DE CREACIÓN']);sheet.append([datetime(2026,11,day)]);book.save(p);book.close()
+            os.utime(old,(200,200));os.utime(new,(100,100))
+            self.assertEqual(ultima_bpi(folder,'2026-11'),new)
+
     def test_wrong_month_is_not_selected_after_copying_files(self):
         with tempfile.TemporaryDirectory() as directory:
             folder=Path(directory);october=folder/'BPI_OCTUBRE 1510.xlsx';november=folder/'BPI_NOVIEMBRE 0111.xlsx'

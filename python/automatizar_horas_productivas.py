@@ -34,7 +34,21 @@ def ultima_bpi(carpeta,period=None):
         return (not named or int(period[-2:]) in named) and (not iso or f'{iso[1]}-{iso[2]}'==period)
     files=[p for p in files if compatible(p)]
     if not files:raise ValueError('No hay BPI compatible con '+period+' en '+str(carpeta)+'. Coloca la BPI del mes actual; no se usará una de otro mes.')
-    return max(files,key=lambda p:(p.stat().st_mtime_ns,p.name))
+    def ranking(path):
+        # Las copias pueden cambiar mtime: prioriza la fecha real de los registros.
+        import unicodedata
+        import pandas as pd
+        def normalized(value):return ''.join(c for c in unicodedata.normalize('NFKD',str(value).upper()) if not unicodedata.combining(c))
+        cut=-1
+        try:
+            dates=pd.read_excel(path,usecols=lambda c:normalized(c)=='FECHA DE CREACION')
+            if not dates.empty:
+                values=pd.to_datetime(dates.iloc[:,0],errors='coerce',format='mixed',dayfirst=True)
+                values=values[values.dt.strftime('%Y-%m').eq(period)]
+                if values.notna().any():cut=values.max().value
+        except (ValueError,OSError,KeyError):pass
+        return cut,path.stat().st_mtime_ns,path.name
+    return max(files,key=ranking)
 
 def validar_bpi(path):
     import pandas as pd
