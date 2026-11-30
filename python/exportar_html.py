@@ -71,12 +71,12 @@ def guardar_copia_local(root,html,nombre):
     print('HTML guardado para compartir: '+str(carpeta/nombre),flush=True)
     return carpeta/nombre
 
-def guardar_enlace(root):
+def guardar_enlace(root,commit=None):
     root=Path(root)
     from publicar_github import repository_from_remote
     remote=subprocess.check_output(['git','remote','get-url','origin'],cwd=root,text=True).strip()
     owner,name=repository_from_remote(remote)
-    sha=subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip()
+    sha=commit or subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip()
     fijo=f'https://github.com/{owner}/{name}/raw/{sha}/INVEX_ACTUALIZADO.zip'
     reciente=f'https://github.com/{owner}/{name}/raw/refs/heads/main/INVEX_ACTUALIZADO.zip'
     folder=root/'registros';folder.mkdir(exist_ok=True)

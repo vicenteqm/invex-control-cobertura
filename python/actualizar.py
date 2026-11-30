@@ -241,17 +241,14 @@ def generate(base, attendance, period, adjustments_path=None):
     return result
 
 def publish_data(root):
-    from exportar_html import generar as generar_html
+    from exportar_html import generar as generar_html,guardar_enlace
+    from publicacion_datos import publish_files
     generar_html(root)
     files=['sitio/data.js','INVEX_ACTUALIZADO.html','INVEX_ACTUALIZADO.zip']
-    if (root/'sitio'/'operacion-data.js').exists():files.append('sitio/operacion-data.js')
-    subprocess.run(['git','add','--',*files],cwd=root,check=True)
-    diff=subprocess.run(['git','diff','--cached','--quiet','--',*files],cwd=root)
-    if diff.returncode==1:subprocess.run(['git','commit','--only','-m','Actualizar cobertura INVEX','--',*files],cwd=root,check=True)
-    elif diff.returncode!=0:raise RuntimeError('No se pudieron comprobar los cambios de datos')
-    subprocess.run(['git','push'],cwd=root,check=True)
-    from exportar_html import guardar_enlace
-    guardar_enlace(root)
+    if (root/'sitio/operacion-data.js').exists():files.append('sitio/operacion-data.js')
+    commit=publish_files(root,files)
+    guardar_enlace(root,commit=commit)
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
